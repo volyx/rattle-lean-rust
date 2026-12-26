@@ -1,0 +1,5 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌≤◌, ◌<◌, ◌^◌
+
+-- (low + high) / 2: the sum itself may overflow.
+bad : (low high : ℕ) → low ≤ high → high < 2 ^ 32 → low + high < 2 ^ 32
+bad low high ordered fits = omega

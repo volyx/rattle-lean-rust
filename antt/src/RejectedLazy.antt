@@ -1,0 +1,6 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌≤◌
+from std.Path use ◌≡◌
+
+-- The lazy body `(alice, bob)` fails the strong contract.
+bad : (alice bob amount : ℕ) → amount ≤ alice → (alice ≡ alice - amount) × (bob ≡ bob + amount)
+bad alice bob amount enough = (omega, omega)

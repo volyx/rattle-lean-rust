@@ -1,0 +1,1 @@
+{"name": "demo", "mounts": {"std": "../.tools/antt/lib", "native": "../.tools/antt/lib/native"}, "native-extensions": ["nat"]}

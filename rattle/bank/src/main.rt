@@ -1,0 +1,10 @@
+//! A program that calls the proved `transfer`. It prints, so `main` is unconfined.
+
+#[unconfined]
+fn main() -> u8 {
+    let (alice, bob) = strong::transfer(100, 50, 30);
+    println!("Alice: {alice}, Bob: {bob}");
+    let mid = midpoint::mid(2_147_483_648, 2_147_483_648);
+    println!("mid: {mid}");
+    0
+}

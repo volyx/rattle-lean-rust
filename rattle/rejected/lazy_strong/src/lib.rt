@@ -1,0 +1,11 @@
+//! Must be rejected: no money moves, and now the contract says that it has to.
+
+#[total]
+pub fn transfer(alice: u64, bob: u64, amount: u64) -> (u64, u64)
+    requires enough { amount ≤ alice }
+    requires fits { bob + amount < 2 ^ 64 }
+    ensures debited { result.0 ≡ alice - amount }
+    ensures credited { result.1 ≡ bob + amount }
+{
+    (alice, bob)
+}

@@ -1,0 +1,70 @@
+#!/bin/bash
+# ./demo            walks through every step, waiting for Enter
+# ./demo 4          runs step 4 only
+# ./demo check      runs every step without pauses and tells whether each ended as it should
+cd "$(dirname "$0")" || exit 2
+here=$PWD
+bold=$(tput bold 2>/dev/null) dim=$(tput dim 2>/dev/null) red=$(tput setaf 1 2>/dev/null) green=$(tput setaf 2 2>/dev/null) off=$(tput sgr0 2>/dev/null)
+export PATH="$here/rust-lean/.tools/aeneas:$HOME/.elan/bin:$HOME/.cargo/bin:$PATH"
+failed=0 ok=ACCEPTED bad=REJECTED
+
+# expect yes|no TITLE FILTER COMMAND...: runs COMMAND, prints what FILTER keeps, and compares its exit status.
+expect() {
+  local want=$1 title=$2 filter=$3 log status; shift 3
+  log=$(mktemp)
+  echo; echo "${bold}$title${off}"; echo "${dim}\$ $*${off}"
+  ( cd "$dir" && "$@" ) > "$log" 2>&1; status=$?
+  "$filter" < "$log"
+  if [ $status = 0 ]; then echo "${green}$ok${off}"; else echo "${red}$bad${off} (exit $status)"; fi
+  if { [ $status = 0 ] && [ "$want" = no ]; } || { [ $status != 0 ] && [ "$want" = yes ]; }; then
+    echo "${red}${bold}UNEXPECTED: the full output is in $log${off}"; failed=$((failed + 1))
+  else rm -f "$log"; fi
+}
+show() { echo; echo "${dim}--- $1${off}"; grep -vE '^ *//!' "$1" | sed '/./,$!d'; }
+
+all() { cat; }
+tests() { grep -E '^test |^test result: .* [1-9][0-9]* passed'; }
+translated() { sed 's/\x1b\[[0-9;?]*[a-zA-Z]//g' | grep -a 'Generated'; }
+lean_out() { grep -E '(^|: )error|⊢|^warning|: warning:|successfully' | grep -v '^Hint'; }
+antt_out() { grep -vE 'antt: cache|with the same list' | sed -E 's/^(.*the goal fails, at [^.]*)\..*/\1/; s/; native code.*//'; }
+# Keeps the goals and turns the prover's long explanation into one line. RAW=1 ./demo 8 shows everything.
+rattle_out() {
+  [ "${RAW:-}" ] && { sed "s#$here/##g"; return; }
+  HERE=$here/ perl -0777 -CSD -Mutf8 -pe '
+    s/\Q$ENV{HERE}\E//g; s/^rattle-prove: (rattle |core: proved already|waiting for).*\n//mg;
+    s/\n\s+-- (?=(?:at |= )`)/ /g;
+    s/^\s+if a goal is false.*?(?=^found|\z)//msg; s/^\s+(this-call|args|requires|ranges) : .*\n//mg;
+    s/^\s+-- change the statement.*\n//mg;
+    s/^(\s+)-- The hypotheses hold.*? at ((?:`[^`]*` = `[^`]*`(?:, )?)+)[^\n]*$/my ($i, $v) = ($1, $2); $v =~ s,`|known\.args\.|Prim\.Native\.Nat\.,,g; $v =~ s{◌-◌ (\w+) (\w+)}{$1 - $2}g; "${i}counterexample: $v"/mge;
+    s/ where [^\n]*$//mg if 1;'
+}
+
+step1() { dir=java;           show java/Overflow.java; bad=CRASHED expect no "Java: the bug from java.util.Arrays" all java Overflow.java; }
+step2() { dir=rust-lean/rust; show rust-lean/rust/src/lib.rs; ok=PASSED expect yes "Rust: the tests are green, even for the lazy version" tests cargo test --quiet --test green -- --format pretty; }
+step3() { dir=rust-lean
+          expect yes "Charon: Rust -> LLBC (what rustc knows about the code)" all bash -c 'cd rust && charon cargo --preset=aeneas 2>&1 | tail -1; exit ${PIPESTATUS[0]}'
+          expect yes "Aeneas: LLBC -> Lean" translated aeneas -backend lean -dest lean rust/verified_math.llbc
+          echo; sed -n '/^def transfer$/,/ok (i, i1)/p' rust-lean/lean/VerifiedMath.lean; }
+step4() { dir=rust-lean/lean; expect no "Lean: nobody promised that Alice has enough" lean_out lake env lean rejected/NoEnough.lean; }
+step5() { dir=rust-lean/lean; expect yes "Lean: with both conditions. The lazy version passes too, see the linter" lean_out lake build; }
+step6() { dir=.; show rattle/weak/src/lib.rt;        expect yes "Rattle: the same theorem, in the signature" rattle_out ./prove.sh weak
+          expect no "Rattle: without requires" rattle_out ./prove.sh rejected/no_requires; }
+step7() { dir=.; show rattle/lazy/src/lib.rt;        expect yes "Rattle: no money moves, and it is accepted" rattle_out ./prove.sh lazy; }
+step8() { dir=.; show rattle/strong/src/lib.rt;      expect yes "Rattle: the contract that we meant" rattle_out ./prove.sh strong
+          show rattle/rejected/lazy_strong/src/lib.rt; expect no "Rattle: the lazy version against it" rattle_out ./prove.sh rejected/lazy_strong
+          dir=rust-lean/lean; expect no "Lean: the lazy version against it" lean_out lake env lean rejected/Lazy.lean; }
+step9() { dir=rust-lean/lean; expect no "Lean: (low + high) / 2" lean_out lake env lean rejected/Mid.lean
+          dir=.; expect no "Rattle: (low + high) / 2" rattle_out ./prove.sh rejected/midpoint
+          expect yes "Rattle: low + (high - low) / 2" rattle_out ./prove.sh midpoint; }
+step10() { dir=antt; expect yes "AnTT alone: the arithmetic" antt_out ../.tools/antt/antt check src/Accepted.antt
+          expect no "AnTT alone: the lazy version, with a counterexample" antt_out ../.tools/antt/antt check src/RejectedLazy.antt
+          expect no "AnTT alone: low + high, with a counterexample" antt_out ../.tools/antt/antt check src/RejectedMidpoint.antt; }
+step11() { dir=.; show rattle/bank/src/main.rt; ok=RAN expect yes "Rattle: run the program that was built with --prove" all .tools/run-sandboxed build/bank; }
+
+last=11
+case ${1:-} in
+  check) for n in $(seq $last); do echo; echo "${bold}=== $n${off}"; step$n; done
+         echo; [ $failed = 0 ] && echo "${green}${bold}Every step ended as it should.${off}" || echo "${red}${bold}$failed step(s) did not.${off}"; [ $failed = 0 ] ;;
+  '')    for n in $(seq $last); do clear; echo "${bold}=== $n / $last${off}"; step$n; read -rp $'\n[Enter] ' _ || break; done ;;
+  *)     [[ $1 =~ ^[0-9]+$ ]] && [ "$1" -ge 1 ] && [ "$1" -le $last ] || { sed -n '2,4p' "$0"; exit 2; }; "step$1"; [ $failed = 0 ] ;;
+esac

@@ -1,0 +1,9 @@
+//! The JDK bug, fixed.
+
+#[total]
+pub fn mid(low: u32, high: u32) -> u32
+    requires { low ≤ high }
+    ensures { result ≡ (low + high) / 2 }
+{
+    low + (high - low) / 2
+}

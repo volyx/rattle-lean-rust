@@ -1,0 +1,6 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌
+from std.Path use ◌≡◌
+
+-- Without `requires`, the total is not kept.
+bad : (alice bob amount : ℕ) → (alice - amount) + (bob + amount) ≡ alice + bob
+bad alice bob amount = omega

@@ -1,0 +1,14 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌/◌, ◌≤◌, ◌<◌, ◌^◌
+from std.Path use refl, ◌≡◌
+
+-- The honest body keeps the total, given `requires { amount ≤ alice }`.
+total_is_kept : (alice bob amount : ℕ) → amount ≤ alice → (alice - amount) + (bob + amount) ≡ alice + bob
+total_is_kept alice bob amount enough = omega
+
+-- The lazy body `(alice, bob)` meets the weak contract too: it moves no money.
+lazy_keeps_total : (alice bob : ℕ) → alice + bob ≡ alice + bob
+lazy_keeps_total alice bob = refl
+
+-- low + (high - low) / 2 never overflows a u32.
+safe_midpoint : (low high : ℕ) → low ≤ high → high < 2 ^ 32 → low + (high - low) / 2 < 2 ^ 32
+safe_midpoint low high ordered fits = omega

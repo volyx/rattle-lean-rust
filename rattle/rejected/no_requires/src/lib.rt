@@ -1,0 +1,7 @@
+//! Must be rejected: nobody promised that Alice has enough.
+
+#[total]
+pub fn transfer(alice: u64, bob: u64, amount: u64) -> (u64, u64)
+{
+    (alice - amount, bob + amount)
+}

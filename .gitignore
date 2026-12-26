@@ -1,0 +1,6 @@
+.tools/
+build/
+rust-lean/.tools/
+rust-lean/lean/.lake/
+rust-lean/rust/target/
+rust-lean/rust/*.llbc

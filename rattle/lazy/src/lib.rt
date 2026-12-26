@@ -1,0 +1,10 @@
+//! Step 2. The same contract, but no money moves. It is accepted.
+
+#[total]
+pub fn transfer(alice: u64, bob: u64, amount: u64) -> (u64, u64)
+    requires enough { amount ≤ alice }
+    requires fits { bob + amount < 2 ^ 64 }
+    ensures { result.0 + result.1 ≡ alice + bob }
+{
+    (alice, bob)
+}
